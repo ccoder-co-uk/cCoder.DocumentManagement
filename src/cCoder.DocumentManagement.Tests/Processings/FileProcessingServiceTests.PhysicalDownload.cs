@@ -19,6 +19,32 @@ namespace cCoder.Core.Services.Tests.DMS.Processings;
 public partial class FileProcessingServiceTests
 {
     [Fact]
+    public void ShouldDenyPhysicalFileToGuestWithAppAdminRole()
+    {
+        // Given
+        currentUser = ToLocalUser(user: TestUsers.WithPrivilege(privilege: "app_admin", appId: 1));
+        configuration.FolderIndexingAllowedPaths = [@"\\nas.example.test\"];
+        currentUser.Id = "Guest";
+
+        authorizationBrokerMock.Setup(expression: broker => broker.GetCurrentUser())
+            .Returns(valueFunction: () => currentUser);
+
+        folderServiceMock.Setup(expression: service => service.GetByPathWithRoles(
+            appId: 1, path: "nas/docs", ignoreFilters: false))
+            .Returns(value: new Folder { AppId = 1, PhysicalPath = @"\\nas.example.test\Docs" });
+
+        // When
+        Action download = () => fileProcessingService.GetPhysicalFile(appId: 1, path: "nas/docs/readme.txt");
+
+        // Then
+        download.Should()
+            .Throw<DocumentManagementServiceException>()
+            .WithInnerException<SecurityException>();
+
+        physicalFileBrokerMock.VerifyNoOtherCalls();
+    }
+
+    [Fact]
     public void ShouldStreamPhysicalFileFromAnApprovedShare()
     {
         // Given

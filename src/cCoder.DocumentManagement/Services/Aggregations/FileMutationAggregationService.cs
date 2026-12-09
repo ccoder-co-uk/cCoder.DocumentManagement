@@ -396,10 +396,15 @@ internal partial class FileMutationAggregationService(
     private TResult RunPhysicalOperation<TResult>(Func<TResult> operation) =>
         smbNetworkIdentityBroker is null ? operation() : smbNetworkIdentityBroker.Run(operation: operation);
 
-    private bool CanReadPhysicalFolder(Folder folder, int appId) =>
-        folder?.PhysicalPath is not null && folder.AppId == appId
-        && (GetCurrentUser()
-            .IsAdminOfApp(appId: appId) || folder.UserCan(user: GetCurrentUser(), privilege: "file_read"));
+    private bool CanReadPhysicalFolder(Folder folder, int appId)
+    {
+        User user = GetCurrentUser();
+
+        return folder?.PhysicalPath is not null && folder.AppId == appId
+            && !string.IsNullOrEmpty(value: user?.Id)
+            && !string.Equals(a: user.Id, b: "Guest", comparisonType: StringComparison.OrdinalIgnoreCase)
+            && (user.IsAdminOfApp(appId: appId) || folder.UserCan(user: user, privilege: "file_read"));
+    }
 
     private static bool IsSmbServerRoot(string path) =>
         path.StartsWith(value: @"\\", comparisonType: StringComparison.Ordinal)
