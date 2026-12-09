@@ -27,6 +27,7 @@ public class DmsOperation
 
     public bool IgnoreArchiveRoot { get; init; }
 
+    public bool PhysicalFileOnly { get; init; }
     public DMSResult Result { get; set; }
 
     public IEnumerable<DmsFile> Files { get; set; }

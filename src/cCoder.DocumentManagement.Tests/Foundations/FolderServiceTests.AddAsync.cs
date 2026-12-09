@@ -44,6 +44,7 @@ public partial class FolderServiceTests
                     ParentId = candidate.ParentId,
                     Name = candidate.Name,
                     Path = candidate.Path,
+                    PhysicalPath = candidate.PhysicalPath,
                     DeletedOn = candidate.DeletedOn,
                 }
             )

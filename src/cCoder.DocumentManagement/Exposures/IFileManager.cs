@@ -16,6 +16,7 @@ public interface IFileManager
     cCoder.Data.Models.DMS.File Get(Guid fileId);
 
     IQueryable<cCoder.Data.Models.DMS.File> GetAll(bool ignoreFilters = false);
+    cCoder.Data.Models.DMS.File[] GetPhysicalFiles(Guid folderId, int offset);
 
     ValueTask<cCoder.Data.Models.DMS.File> AddFileAsync(cCoder.Data.Models.DMS.File newFile);
 

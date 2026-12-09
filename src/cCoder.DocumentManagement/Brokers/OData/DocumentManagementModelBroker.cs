@@ -55,6 +55,11 @@ internal class DocumentManagementModelBroker : IDocumentManagementModelBroker
         AddJoinSet(key: (Expression<Func<FolderRole, object>>)((FolderRole i) => new { i.FolderId, i.RoleId }));
         builder.Namespace = "";
 
+        var physicalFiles = builder.EntityType<FileModel>().Collection.Function(name: "Physical");
+        physicalFiles.Parameter<Guid>(name: "folderId");
+        physicalFiles.Parameter<int>(name: "offset");
+        physicalFiles.ReturnsCollectionFromEntitySet<FileModel>(entitySetName: "File");
+
         builder.EntityType<Folder>().Collection.Action(name: "Copy")
             .ReturnsCollection<Result<Guid?>>();
     }

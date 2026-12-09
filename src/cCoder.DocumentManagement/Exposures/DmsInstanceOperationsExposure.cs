@@ -21,6 +21,11 @@ internal sealed class DmsInstanceOperationsExposure(
     public DmsResult Get(string path, int version = 0, string search = "") =>
         GetDmsPath(path: new DmsPath { FullPath = path }, version: version, search: search);
 
+    public DmsResult GetPhysicalFile(string path) =>
+        dmsAggregationService.GetDmsOperation(
+            dmsOperation: new DmsOperation { Path = path, PhysicalFileOnly = true })
+            .Result;
+
     public ValueTask UnpackAsync(string path, Stream content, bool ignoreArchiveRoot = false) =>
         UnpackDmsPathAsync(
             path: new DmsPath { FullPath = path },

@@ -25,7 +25,10 @@ internal partial class FileMutationAggregationService(
     IFileContentOperationsExposure fileContentOperationsExposure,
     IFileEventService eventService,
     IAuthorizationBroker authorizationBroker,
-    IStreamBroker streamBroker)
+    IStreamBroker streamBroker,
+    IPhysicalFileBroker physicalFileBroker = null,
+    DocumentManagementConfiguration configuration = null,
+    ISmbNetworkIdentityBroker smbNetworkIdentityBroker = null)
     : IFileMutationAggregationService
 {
     private User GetCurrentUser() =>
@@ -251,6 +254,13 @@ internal partial class FileMutationAggregationService(
 
             if (byPathWithFolderAndContents == null)
             {
+                DMSResult physicalFile = GetPhysicalFileAppPath(appId: appId, path: path, version: version);
+
+                if (physicalFile is not null)
+                {
+                    return physicalFile;
+                }
+
                 throw new SecurityException(message: "Access Denied!");
             }
 
@@ -265,6 +275,171 @@ internal partial class FileMutationAggregationService(
             };
 
         });
+
+    public cCoder.Data.Models.DMS.File[] GetPhysicalFiles(Guid folderId, int offset) =>
+        TryCatch(operation: () =>
+        {
+            ValidatePhysicalFilesOnGet(inputs: [folderId, offset]);
+
+            if (folderId == Guid.Empty || offset < 0)
+            {
+                throw new ArgumentException(message: "The folder identifier and page offset are invalid.");
+            }
+
+            Folder folder = folderOperationsExposure.GetFolderWithRoles(folderId: folderId);
+
+            if (folder is null || !CanReadPhysicalFolder(folder: folder, appId: folder.AppId))
+            {
+                throw new SecurityException(message: "Access Denied!");
+            }
+
+            if (physicalFileBroker is null || configuration?.FolderIndexingAllowedPaths is not { Length: > 0 }
+                || IsSmbServerRoot(path: folder.PhysicalPath.TrimEnd(trimChars: ['\\', '/'])))
+            {
+                return [];
+            }
+
+            string directory = RunPhysicalOperation(
+                operation: () => GetApprovedPhysicalDirectory(physicalPath: folder.PhysicalPath));
+
+            if (directory is null)
+            {
+                throw new SecurityException(message: "Access Denied!");
+            }
+
+            IEnumerable<string> names = smbNetworkIdentityBroker is null
+                ? physicalFileBroker.EnumerateFileNames(path: directory)
+                : smbNetworkIdentityBroker.Enumerate(operation: () => physicalFileBroker.EnumerateFileNames(path: directory));
+
+            return names
+                .Skip(count: offset)
+                .Take(count: 100)
+                .Select(selector: name => new cCoder.Data.Models.DMS.File
+                {
+                    FolderId = folder.Id,
+                    Name = name,
+                    Path = folder.Path + "/" + name,
+                    MimeType = "application/octet-stream"
+                })
+                .ToArray();
+        });
+
+    internal DMSResult GetPhysicalFile(int appId, string path) =>
+        TryCatch(operation: () =>
+        {
+            ValidateInputs(inputs: [appId, path]);
+
+            return GetPhysicalFileAppPath(appId: appId, path: path, version: 0)
+                ?? throw new SecurityException(message: "Access Denied!");
+        });
+
+    private DMSResult GetPhysicalFileAppPath(int appId, string path, int version)
+    {
+        if (version != 0 || physicalFileBroker is null || configuration?.FolderIndexingAllowedPaths is not { Length: > 0 })
+        {
+            return null;
+        }
+
+        var requestedPath = new cCoder.DocumentManagement.Models.Path { FullPath = path };
+        string name = requestedPath.Name;
+
+        if (string.IsNullOrWhiteSpace(value: name) || name is "." or ".."
+            || name.Contains(value: '\\') || name.Contains(value: ':')
+            || name.EndsWith(value: '.') || name.EndsWith(value: ' '))
+        {
+            return null;
+        }
+
+        Folder folder = folderOperationsExposure.GetFolderByPathWithRoles(
+            appId: appId, path: requestedPath.ParentPath.Lowered);
+
+        if (!CanReadPhysicalFolder(folder: folder, appId: appId))
+        {
+            return null;
+        }
+
+        try
+        {
+            string directory = RunPhysicalOperation(
+                operation: () => GetApprovedPhysicalDirectory(physicalPath: folder.PhysicalPath));
+
+            if (directory is null)
+            {
+                return null;
+            }
+
+            string physicalFile = physicalFileBroker.CombinePath(directory: directory, name: name);
+            FileAttributes attributes = RunPhysicalOperation(operation: () => physicalFileBroker.GetAttributes(path: physicalFile));
+
+            if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+            {
+                return null;
+            }
+
+            return new DMSResult
+            {
+                MimeType = "application/octet-stream",
+                Data = RunPhysicalOperation(operation: () => physicalFileBroker.OpenRead(path: physicalFile)),
+                IsPrivate = true
+            };
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private TResult RunPhysicalOperation<TResult>(Func<TResult> operation) =>
+        smbNetworkIdentityBroker is null ? operation() : smbNetworkIdentityBroker.Run(operation: operation);
+
+    private bool CanReadPhysicalFolder(Folder folder, int appId) =>
+        folder?.PhysicalPath is not null && folder.AppId == appId
+        && (GetCurrentUser()
+            .IsAdminOfApp(appId: appId) || folder.UserCan(user: GetCurrentUser(), privilege: "file_read"));
+
+    private static bool IsSmbServerRoot(string path) =>
+        path.StartsWith(value: @"\\", comparisonType: StringComparison.Ordinal)
+        && path.IndexOf(value: '\\', startIndex: 2) < 0;
+
+    private string GetApprovedPhysicalDirectory(string physicalPath)
+    {
+        string directory = physicalFileBroker.GetFullPath(path: physicalPath)
+            .TrimEnd(trimChars: ['\\', '/']);
+
+        string root = configuration.FolderIndexingAllowedPaths
+            .Select(selector: allowedPath => allowedPath.TrimEnd(trimChars: ['\\', '/']))
+            .FirstOrDefault(predicate: allowedPath =>
+                directory.StartsWith(value: allowedPath + "\\", comparisonType: StringComparison.OrdinalIgnoreCase)
+                || string.Equals(a: directory, b: allowedPath, comparisonType: StringComparison.OrdinalIgnoreCase));
+
+        return root is not null && IsPhysicalDirectoryAllowed(directory: directory, root: root) ? directory : null;
+    }
+
+    private bool IsPhysicalDirectoryAllowed(string directory, string root)
+    {
+        string current = directory;
+
+        while (!string.IsNullOrEmpty(value: current)
+            && current.StartsWith(value: root + "\\", comparisonType: StringComparison.OrdinalIgnoreCase))
+        {
+            if ((physicalFileBroker.GetAttributes(path: current) & FileAttributes.ReparsePoint) != 0)
+            {
+                return false;
+            }
+
+            current = current[..current.LastIndexOf(value: '\\')];
+        }
+
+        bool isServerRoot = root.StartsWith(value: @"\\", comparisonType: StringComparison.Ordinal)
+            && root.IndexOf(value: '\\', startIndex: 2) < 0;
+
+        return string.Equals(a: current, b: root, comparisonType: StringComparison.OrdinalIgnoreCase)
+            && (isServerRoot || (physicalFileBroker.GetAttributes(path: root) & FileAttributes.ReparsePoint) == 0);
+    }
 
     internal IEnumerable<cCoder.Data.Models.DMS.File> SearchApp(int appId, string needle)
 =>

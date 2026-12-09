@@ -6,6 +6,10 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using System.Linq;
+using cCoder.Eventing;
+using cCoder.Data.Models.DMS;
+using cCoder.DocumentManagement.Brokers;
+using cCoder.DocumentManagement.Models;
 
 using System.Text.RegularExpressions;
 using System.Text.Json;
@@ -31,6 +35,14 @@ public static partial class WebApplicationExtensions
         this WebApplication app)
     {
         PopulateMetadataTypeCache(app: app);
+
+        DocumentManagementConfiguration configuration = app.Services.GetRequiredService<DocumentManagementConfiguration>();
+
+        if (configuration.FolderIndexingMounts is { Length: > 0 })
+        {
+            app.Services.GetRequiredService<IEventHub>()
+                .ListenToFolderIndexingEvents(configuration: configuration);
+        }
 
         return app;
     }
