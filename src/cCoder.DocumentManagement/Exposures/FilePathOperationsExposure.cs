@@ -20,6 +20,9 @@ internal sealed class FilePathOperationsExposure(
     public DMSResult GetAppPath(int appId, string path, int version = 0) =>
         fileProcessingService.GetAppPath(appId: appId, path: path, version: version);
 
+    public DMSResult GetPhysicalFile(int appId, string path) =>
+        fileProcessingService.GetPhysicalFile(appId: appId, path: path);
+
     public IEnumerable<cCoder.Data.Models.DMS.File> SearchApp(int appId, string needle) =>
         fileProcessingService.SearchApp(appId: appId, needle: needle);
 

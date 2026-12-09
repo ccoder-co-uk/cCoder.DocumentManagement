@@ -63,7 +63,7 @@ internal partial class DmsHttpRequestAggregationService(
                     response = AddDmsDefaultHeadersDmsProcessingResponse(
                         newDmsProcessingResponse: session.Response);
                 }
-                catch (SecurityException)
+                catch (Exception exception) when (IsSecurityFailure(exception: exception))
                 {
                     response = CreateDmsProcessingResponseForSecurity(host: request.Host);
                 }
@@ -76,6 +76,19 @@ internal partial class DmsHttpRequestAggregationService(
                     Response = response,
                 });
         });
+
+    private static bool IsSecurityFailure(Exception exception)
+    {
+        for (Exception current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is SecurityException)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     private static bool IsWebDavRequestDmsProcessingRequest(DmsProcessingRequest request) =>
         request.RequestPath.Contains(value: "/webdav", comparisonType: StringComparison.OrdinalIgnoreCase);

@@ -6,6 +6,9 @@ namespace cCoder.DocumentManagement.Services.Aggregations;
 
 internal sealed partial class FileMutationAggregationService
 {
+    private static void ValidatePhysicalFilesOnGet(params object[] inputs) =>
+        Validate(inputs: inputs);
+
     private static void ValidateInputs(params object[] inputs) =>
         Validate(inputs: inputs);
 

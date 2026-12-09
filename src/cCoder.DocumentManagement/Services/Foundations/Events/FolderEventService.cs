@@ -77,6 +77,7 @@ internal partial class FolderEventService(IFolderEventBroker folderEventBroker, 
                 ParentId = folder.ParentId,
                 Name = folder.Name,
                 Path = folder.Path,
+                PhysicalPath = folder.PhysicalPath,
                 DeletedOn = folder.DeletedOn,
             };
 }

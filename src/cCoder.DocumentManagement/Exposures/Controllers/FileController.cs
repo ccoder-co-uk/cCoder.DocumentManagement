@@ -14,6 +14,7 @@ using cCoder.DocumentManagement.Models.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OData.Query;
+using Microsoft.AspNetCore.OData.Formatter;
 using Microsoft.AspNetCore.OData.Routing.Controllers;
 using LocalFile = cCoder.Data.Models.DMS.File;
 
@@ -25,6 +26,36 @@ public partial class FileController(
     ILoggingBroker loggingBroker
 ) : ODataController, ICompositionExposure
 {
+
+    [HttpGet]
+    [Authorize]
+    [ActionName("Physical")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public IActionResult GetPhysical([FromODataUri] Guid folderId, [FromODataUri] int offset)
+    {
+        try
+        {
+            return Ok(value: service.GetPhysicalFiles(folderId: folderId, offset: offset));
+        }
+        catch (DocumentManagementServiceException exception) when (exception.InnerException is System.Security.SecurityException)
+        {
+            loggingBroker.LogWarning(exception: exception, message: "Physical file listing authorization failed.");
+
+            return StatusCode(statusCode: StatusCodes.Status403Forbidden, value: "Authorization failed.");
+        }
+        catch (DocumentManagementValidationException exception)
+        {
+            loggingBroker.LogWarning(exception: exception, message: "Physical file listing request was rejected.");
+
+            return BadRequest(error: "The document management request is invalid.");
+        }
+        catch (Exception exception)
+        {
+            loggingBroker.LogError(exception: exception, message: "Physical file listing failed.");
+
+            return StatusCode(statusCode: StatusCodes.Status500InternalServerError);
+        }
+    }
 
     [HttpGet]
     [EnableQuery(

@@ -11,4 +11,5 @@ public class DMSResult
     public string MimeType { get; set; }
 
     public Stream Data { get; set; }
+    public bool IsPrivate { get; set; }
 }

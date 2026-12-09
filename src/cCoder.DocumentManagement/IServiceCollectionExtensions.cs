@@ -10,6 +10,7 @@ using cCoder.Data.Models.CMS;
 using cCoder.Data.Models.DMS;
 using cCoder.Data.Models.Packaging;
 using cCoder.DocumentManagement.Extensions;
+using cCoder.DocumentManagement.Dependencies;
 using cCoder.DocumentManagement.Brokers;
 using cCoder.DocumentManagement.Brokers.OData;
 using cCoder.DocumentManagement.Exposures;
@@ -53,6 +54,7 @@ public static partial class IServiceCollectionExtensions
     {
         services.RegisterDocumentManagementConfiguration(
             configuration: configuration);
+        services.AddSmbNetworkIdentity(configuration: configuration);
         services.AddEventingTypes();
         services.AddBrokers();
         services.AddFoundations();
@@ -81,12 +83,34 @@ public static partial class IServiceCollectionExtensions
     {
         services.RegisterDocumentManagementConfiguration(
             configuration: configuration);
+        services.AddSmbNetworkIdentity(configuration: configuration);
         services.AddEventingTypes();
         services.AddBrokers();
         services.AddFoundations();
         services.AddProcessings();
         services.AddOrchestrations();
         services.AddEventHandlers();
+        if (configuration.FolderIndexingMounts is { Length: > 0 })
+        {
+            services.AddTransient<IFolderIndexingBroker, FolderIndexingBroker>();
+            services.AddTransient<ISmbShareBroker, SmbShareBroker>();
+            services.AddSingleton<FolderIndexingSignalDependency>();
+            services.AddSingleton<IFolderIndexingSignalBroker, FolderIndexingSignalBroker>();
+            services.AddTransient<IFolderIndexingFoundationService, FolderIndexingFoundationService>();
+            services.AddHostedService<FolderIndexingService>();
+        }
+    }
+
+    private static void AddSmbNetworkIdentity(
+        this IServiceCollection services,
+        DocumentManagementConfiguration configuration)
+    {
+        services.AddSingleton(implementationFactory: _ => new SmbNetworkIdentityDependency(
+            credentialPath: configuration.SmbCredentialPath,
+            userName: configuration.SmbCredentialUserName,
+            domain: configuration.SmbCredentialDomain));
+
+        services.AddSingleton<ISmbNetworkIdentityBroker, SmbNetworkIdentityBroker>();
     }
 
     private static void AddEventingTypes(this IServiceCollection services)
@@ -123,6 +147,7 @@ public static partial class IServiceCollectionExtensions
         services.AddTransient<IHttpContextBroker, HttpContextBroker>();
         services.AddTransient<IMetadataContainerBroker, MetadataContainerBroker>();
         services.AddTransient<IStreamBroker, StreamBroker>();
+        services.AddTransient<IPhysicalFileBroker, PhysicalFileBroker>();
         services.AddTransient<IDocumentArchiveBroker, DocumentArchiveBroker>();
     }
 
