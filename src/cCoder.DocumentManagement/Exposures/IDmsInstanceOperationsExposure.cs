@@ -14,6 +14,7 @@ namespace cCoder.DocumentManagement.Exposures;
 public interface IDmsInstanceOperationsExposure
 {
     DmsResult Get(string path, int version = 0, string search = "");
+    DmsResult GetPhysicalFile(string path);
     ValueTask UnpackAsync(string path, Stream content, bool ignoreArchiveRoot = false);
     ValueTask SaveAsync(string path, Stream content = null);
     ValueTask DropAsync(string path, int version = 0);

@@ -39,6 +39,7 @@ public partial class FolderProcessingServiceTests
     private readonly Mock<IFolderEventService> folderEventServiceMock = new();
     private readonly Mock<ILogger<FolderMutationAggregationService>> loggerMock = new();
     private User currentUser = ToLocalUser(user: TestUsers.WithoutPrivileges());
+    private readonly cCoder.DocumentManagement.Models.DocumentManagementConfiguration configuration = new();
     private readonly FolderMutationAggregationService folderProcessingService;
     private readonly FolderMutationAggregationService folderPathProcessingService;
 
@@ -58,7 +59,8 @@ public partial class FolderProcessingServiceTests
             eventService: folderEventServiceMock.Object,
             authorizationBroker: authorizationBrokerMock.Object,
             documentArchiveBroker: new DocumentArchiveBroker(),
-            streamBroker: new StreamBroker()
+            streamBroker: new StreamBroker(),
+            configuration: configuration
         );
         folderPathProcessingService = folderProcessingService;
     }

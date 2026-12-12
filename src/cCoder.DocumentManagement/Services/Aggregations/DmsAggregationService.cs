@@ -41,6 +41,12 @@ internal partial class DmsAggregationService(
             ValidateDmsOperationOnGet(inputs: [dmsOperation]);
             LocalApp app = currentAppResolver.ResolveCurrentApp();
 
+            if (dmsOperation.PhysicalFileOnly)
+            {
+                dmsOperation.Result = fileProcessingService.GetPhysicalFile(appId: app.Id, path: dmsOperation.Path);
+                return dmsOperation;
+            }
+
             dmsOperation.Result = IsFilePath(path: dmsOperation.Path)
                 ? fileProcessingService.GetAppPath(appId: app.Id, path: dmsOperation.Path, version: dmsOperation.Version)
                 : folderProcessingService.GetAppPath(appId: app.Id, path: dmsOperation.Path, search: dmsOperation.Search);

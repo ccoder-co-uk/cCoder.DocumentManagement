@@ -163,6 +163,7 @@ internal partial class FolderService(IFolderBroker folderBroker, IAuthorizationB
             newFolder.Name = result.Name;
 
             newFolder.Path = result.Path;
+            newFolder.PhysicalPath = result.PhysicalPath;
 
             newFolder.DeletedOn = result.DeletedOn;
 
@@ -188,6 +189,7 @@ internal partial class FolderService(IFolderBroker folderBroker, IAuthorizationB
             newFolder.Name = result.Name;
 
             newFolder.Path = result.Path;
+            newFolder.PhysicalPath = result.PhysicalPath;
 
             newFolder.DeletedOn = result.DeletedOn;
 
@@ -225,6 +227,7 @@ internal partial class FolderService(IFolderBroker folderBroker, IAuthorizationB
             updatedFolder.Name = result.Name;
 
             updatedFolder.Path = result.Path;
+            updatedFolder.PhysicalPath = result.PhysicalPath;
 
             updatedFolder.DeletedOn = result.DeletedOn;
 
@@ -282,6 +285,7 @@ internal partial class FolderService(IFolderBroker folderBroker, IAuthorizationB
                 ParentId = folder.ParentId,
                 Name = folder.Name,
                 Path = folder.Path,
+                PhysicalPath = folder.PhysicalPath,
                 DeletedOn = folder.DeletedOn,
                 App = CreateApp(app: folder.App),
                 SubFolders = folder.SubFolders?.Select(selector: CreateFolder)
@@ -302,6 +306,7 @@ internal partial class FolderService(IFolderBroker folderBroker, IAuthorizationB
                 ParentId = folder.ParentId,
                 Name = folder.Name,
                 Path = folder.Path,
+                PhysicalPath = folder.PhysicalPath,
                 DeletedOn = folder.DeletedOn,
                 App = CreateApp(app: folder.App),
                 Parent = CreateFolder(folder: folder.Parent),
@@ -323,6 +328,7 @@ internal partial class FolderService(IFolderBroker folderBroker, IAuthorizationB
                 ParentId = folder.ParentId,
                 Name = folder.Name,
                 Path = folder.Path,
+                PhysicalPath = folder.PhysicalPath,
                 DeletedOn = folder.DeletedOn,
                 Parent = CreateFolder(folder: folder.Parent),
                 Roles = folder.Roles?.Select(selector: CreateFolderRole)
@@ -339,6 +345,7 @@ internal partial class FolderService(IFolderBroker folderBroker, IAuthorizationB
                 ParentId = folder.ParentId,
                 Name = folder.Name,
                 Path = folder.Path,
+                PhysicalPath = folder.PhysicalPath,
                 DeletedOn = folder.DeletedOn,
                 SubFolders = folder.SubFolders?.Select(selector: CreateFolder)
                                                                               .ToList(),
@@ -356,6 +363,7 @@ internal partial class FolderService(IFolderBroker folderBroker, IAuthorizationB
                 ParentId = folder.ParentId,
                 Name = folder.Name,
                 Path = folder.Path,
+                PhysicalPath = folder.PhysicalPath,
                 DeletedOn = folder.DeletedOn,
                 App = CreateApp(app: folder.App),
                 Files = folder.Files?.Select(selector: file => new LocalFile
@@ -439,6 +447,7 @@ internal partial class FolderService(IFolderBroker folderBroker, IAuthorizationB
             ParentId = folder.ParentId,
             Name = folder.Name,
             Path = folder.Path,
+            PhysicalPath = folder.PhysicalPath,
             DeletedOn = folder.DeletedOn
         };
     }

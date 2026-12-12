@@ -30,7 +30,8 @@ internal partial class FolderMutationAggregationService(
     IFolderEventService eventService,
     IAuthorizationBroker authorizationBroker,
     IDocumentArchiveBroker documentArchiveBroker,
-    IStreamBroker streamBroker)
+    IStreamBroker streamBroker,
+    DocumentManagementConfiguration configuration = null)
     : IFolderMutationAggregationService
 {
     private User GetCurrentUser() =>
@@ -176,6 +177,15 @@ internal partial class FolderMutationAggregationService(
             }
 
 
+            if (newFolder.Roles is not null)
+            {
+                Folder createdFolder = await AddFolderWithSelectedRolesAsync(newFolder: newFolder);
+
+                await eventService.RaiseFolderAddEventAsync(folder: createdFolder);
+                return createdFolder;
+            }
+
+
             await SaveAppPathValueAsync(
                 appId: newFolder.AppId,
                 path: new cCoder.DocumentManagement.Models.Path { FullPath = newFolder.Path });
@@ -189,6 +199,55 @@ internal partial class FolderMutationAggregationService(
             return result;
 
         });
+
+    private async ValueTask<Folder> AddFolderWithSelectedRolesAsync(Folder newFolder)
+    {
+        User user = GetCurrentUser();
+
+        if (!user.IsAdminOfApp(appId: newFolder.AppId)
+            || !user.Can(appId: newFolder.AppId, operation: "folder_create")
+            || !user.Can(appId: newFolder.AppId, operation: "folder_updateroles"))
+        {
+            throw new SecurityException(message: "Access Denied!");
+        }
+
+        if (newFolder.ParentId is Guid parentId && service.Get(folderId: parentId)?.AppId != newFolder.AppId)
+        {
+            throw new SecurityException(message: "Access Denied!");
+        }
+
+        if (string.IsNullOrWhiteSpace(value: newFolder.Name) || newFolder.Name is "." or ".."
+            || newFolder.Name.Contains(value: '/') || newFolder.Name.Contains(value: '\\'))
+        {
+            throw new ArgumentException(message: "The folder name must be a single path segment.");
+        }
+
+
+        Guid[] requestedRoleIds = newFolder.Roles
+            .Select(selector: role => role.RoleId)
+            .Distinct()
+            .ToArray();
+
+        Guid[] appRoleIds = roleOperationsExposure.GetAllRoles(ignoreFilters: true)
+            .Where(predicate: role => role.AppId == newFolder.AppId && requestedRoleIds.Contains(value: role.Id))
+            .Select(selector: role => role.Id)
+            .ToArray();
+
+        if (appRoleIds.Length != requestedRoleIds.Length)
+        {
+            throw new ArgumentException(message: "Each selected role must belong to this app.");
+        }
+
+        return await service.AddForPathBuildFolderAsync(newFolder: new Folder
+        {
+            AppId = newFolder.AppId,
+            ParentId = newFolder.ParentId,
+            Name = newFolder.Name,
+            Path = new cCoder.DocumentManagement.Models.Path { FullPath = newFolder.Path }.Lowered,
+            Roles = appRoleIds.Select(selector: roleId => new FolderRole { RoleId = roleId })
+                .ToList()
+        });
+    }
 
     private async ValueTask<Folder> AddForAppFolderAsync(Folder newFolder)
     {
@@ -247,7 +306,12 @@ internal partial class FolderMutationAggregationService(
             if (dbVersion != null && (GetCurrentUser()
                 .IsAdminOfApp(appId: dbVersion.AppId) || dbVersion.UserCan(user: GetCurrentUser(), privilege: "folder_update")))
             {
-                Folder result = await UpdateInternalFolderAsync(updatedFolder: dbVersion, folder: updatedFolder, authorize: true);
+                Folder result = updatedFolder.PhysicalPath is not null
+                    && !string.Equals(a: updatedFolder.PhysicalPath, b: dbVersion.PhysicalPath, comparisonType: StringComparison.OrdinalIgnoreCase)
+                    ? await UpdatePhysicalMountAsync(updatedFolder: dbVersion, physicalPath: updatedFolder.PhysicalPath)
+                    : await UpdateInternalFolderAsync(updatedFolder: dbVersion, folder: updatedFolder, authorize: true);
+
+
                 await eventService.RaiseFolderUpdateEventAsync(folder: result);
                 return result;
             }
@@ -256,6 +320,27 @@ internal partial class FolderMutationAggregationService(
             throw new SecurityException(message: "Access Denied!");
 
         });
+
+    private async ValueTask<Folder> UpdatePhysicalMountAsync(Folder updatedFolder, string physicalPath)
+    {
+        if (!GetCurrentUser()
+                .IsAdminOfApp(appId: updatedFolder.AppId)
+            || !(configuration?.FolderIndexingMounts?.Contains(value: updatedFolder.Id) ?? false))
+        {
+            throw new SecurityException(message: "Access Denied!");
+        }
+
+        string approvedPath = configuration.FolderIndexingAllowedPaths?.FirstOrDefault(
+            predicate: path => string.Equals(a: path, b: physicalPath.Trim(), comparisonType: StringComparison.OrdinalIgnoreCase));
+
+        if (string.IsNullOrEmpty(value: approvedPath) || updatedFolder.PhysicalPath is not null)
+        {
+            throw new ArgumentException(message: "The physical path must be an approved location on an unmapped folder.");
+        }
+
+        updatedFolder.PhysicalPath = approvedPath;
+        return await service.UpdateFolderAsync(updatedFolder: updatedFolder);
+    }
 
     private async ValueTask<Folder> UpdateForAppFolderAsync(Folder updatedFolder)
     {

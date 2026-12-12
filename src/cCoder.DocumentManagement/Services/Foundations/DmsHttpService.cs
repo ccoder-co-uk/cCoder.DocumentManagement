@@ -64,12 +64,17 @@ internal sealed partial class DmsHttpService(
                     key: "Content-Length",
                     value: dmsHttpSession.Response.Body.Length.ToString());
 
-                await dmsHttpBroker.CopyResponseBodyAsync(
-                    httpContext: dmsHttpSession.HttpContext,
-                    dmsProcessingResponse: dmsHttpSession.Response);
-
-                dmsHttpBroker.CloseResponseBody(
-                    dmsProcessingResponse: dmsHttpSession.Response);
+                try
+                {
+                    await dmsHttpBroker.CopyResponseBodyAsync(
+                        httpContext: dmsHttpSession.HttpContext,
+                        dmsProcessingResponse: dmsHttpSession.Response);
+                }
+                finally
+                {
+                    dmsHttpBroker.CloseResponseBody(
+                        dmsProcessingResponse: dmsHttpSession.Response);
+                }
             }
 
             return dmsHttpSession;

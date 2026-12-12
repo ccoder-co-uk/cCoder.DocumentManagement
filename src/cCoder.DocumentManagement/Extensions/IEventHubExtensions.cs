@@ -3,6 +3,8 @@
 // ---------------------------------------------------------------
 
 using System.Linq;
+using System.Threading.Tasks;
+using cCoder.DocumentManagement.Brokers;
 using cCoder.DocumentManagement.Models;
 
 using cCoder.Data.Models.CMS;
@@ -25,6 +27,34 @@ public static class IEventHubExtensions
         ListenToPackageEvents(eventHub: eventHub);
 
         return eventHub;
+    }
+
+    internal static void ListenToFolderIndexingEvents(
+        this IEventHub eventHub,
+        DocumentManagementConfiguration configuration)
+    {
+        eventHub.ListenToEvent<DataFolder, IFolderIndexingSignalBroker>(
+            name: "folder_add",
+            handler: (broker, folder) => SignalIndexingForMount(
+                broker: broker, folder: folder, configuration: configuration));
+
+        eventHub.ListenToEvent<DataFolder, IFolderIndexingSignalBroker>(
+            name: "folder_update",
+            handler: (broker, folder) => SignalIndexingForMount(
+                broker: broker, folder: folder, configuration: configuration));
+    }
+
+    private static ValueTask SignalIndexingForMount(
+        IFolderIndexingSignalBroker broker,
+        DataFolder folder,
+        DocumentManagementConfiguration configuration)
+    {
+        if (folder?.PhysicalPath is not null && configuration.FolderIndexingMounts.Contains(value: folder.Id))
+        {
+            broker.Signal();
+        }
+
+        return ValueTask.CompletedTask;
     }
 
     private static void ListenToAppEvents(IEventHub eventHub)

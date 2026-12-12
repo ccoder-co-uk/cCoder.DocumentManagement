@@ -22,6 +22,8 @@ public partial class FileProcessingServiceTests
 {
     private readonly Mock<IFileService> fileServiceMock = new();
     private readonly Mock<IFolderService> folderServiceMock = new();
+    private readonly Mock<IPhysicalFileBroker> physicalFileBrokerMock = new();
+    private readonly cCoder.DocumentManagement.Models.DocumentManagementConfiguration configuration = new();
     private User currentUser = ToLocalUser(user: TestUsers.WithoutPrivileges());
     private readonly Mock<IAuthorizationBroker> authorizationBrokerMock = new();
     private readonly Mock<IFileContentProcessingService> fileContentProcessingServiceMock = new();
@@ -38,7 +40,9 @@ public partial class FileProcessingServiceTests
                 fileContentProcessingService: fileContentProcessingServiceMock.Object),
             eventService: fileEventServiceMock.Object,
             authorizationBroker: authorizationBrokerMock.Object,
-            streamBroker: new StreamBroker()
+            streamBroker: new StreamBroker(),
+            physicalFileBroker: physicalFileBrokerMock.Object,
+            configuration: configuration
         );
     }
 

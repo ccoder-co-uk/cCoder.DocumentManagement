@@ -137,14 +137,32 @@ internal partial class DmsRequestAggregationService(
         string[] downloadPaths =
             query.GetValueOrDefault(key: "downloadPaths")?.FirstOrDefault()?.Split(separator: ",") ?? [];
 
-        DmsResult result =
-            downloadPaths.Length > 0
+        DmsResult result = query.ContainsKey(key: "physicalFile")
+            ? dmsOperationsExposure.GetPhysicalFile(path: path)
+            : downloadPaths.Length > 0
                 ? dmsOperationsExposure.GetFilesZipped(
                     paths: downloadPaths)
                 : dmsOperationsExposure.Get(
                     path: path,
                     version: version,
                     search: search);
+
+        if (result?.IsPrivate == true)
+        {
+            return new DmsProcessingResponse
+            {
+                Body = result.Data,
+                HasBody = true,
+                ContentType = "application/octet-stream",
+                StatusCode = 200,
+                Headers =
+                [
+                    new("Cache-Control", "private, no-store"),
+                    new("Content-Disposition", "attachment")
+                ]
+            };
+        }
+
 
         return result != null
             ? CreateDmsProcessingResponse(
