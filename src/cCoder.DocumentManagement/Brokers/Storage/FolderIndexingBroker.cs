@@ -33,8 +33,13 @@ internal sealed class FolderIndexingBroker(IServiceScopeFactory scopeFactory) : 
         Path.IsPathFullyQualified(path: path)
         && (System.IO.File.GetAttributes(path: path) & FileAttributes.ReparsePoint) == 0;
 
-    public string SelectDirectoryName(string path) =>
-        Path.GetFileName(path: path);
+    public string SelectDirectoryName(string path)
+    {
+        string directory = path.TrimEnd(trimChars: ['\\', '/']);
+        int separator = directory.LastIndexOfAny(anyOf: ['\\', '/']);
+
+        return directory[(separator + 1)..];
+    }
 
     public IEnumerable<string> SelectDirectories(string path) =>
         Directory.EnumerateDirectories(
