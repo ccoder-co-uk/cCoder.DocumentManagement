@@ -154,6 +154,7 @@ internal partial class FileMutationAggregationService(
             }
 
             await eventService.RaiseFileDeleteEventAsync(entity: entity);
+            await fileContentOperationsExposure.DeleteAllForFileAsync(fileId: fileId);
             await DeleteWithoutEventAsync(fileId: fileId);
 
         });
@@ -732,7 +733,7 @@ internal partial class FileMutationAggregationService(
         }
         else
         {
-            await service.DeleteAsync(fileId: file.Id);
+            await DeleteAsync(fileId: file.Id);
         }
     }
 
@@ -751,7 +752,7 @@ internal partial class FileMutationAggregationService(
         if (!fileContentOperationsExposure.GetAll(ignoreFilters: true)
             .Any(predicate: (FileContent fileContent) => fileContent.FileId == file.Id))
         {
-            await service.DeleteAsync(fileId: file.Id);
+            await DeleteAsync(fileId: file.Id);
         }
     }
 
